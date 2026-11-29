@@ -14,7 +14,9 @@ name: Weekly YouTube + Instagram update
 # refreshes second finds its token already dead.
 on:
   schedule:
-    - cron: '0 10 * * 1' # Mondays 10:00 UTC (7:00am Argentina, UTC-3)
+    # Mondays ~10:17 UTC (7:17am Argentina). Off the top of the hour on purpose: GitHub delayed the
+    # old 10:00 runs by 8-12 hours.
+    - cron: '17 10 * * 1'
   workflow_dispatch:
     inputs:
       end_date:
@@ -92,6 +94,24 @@ jobs:
           HOOTSUITE_CLIENT_SECRET: ${{ secrets.HOOTSUITE_CLIENT_SECRET }}
           HOOTSUITE_REFRESH_TOKEN: ${{ secrets.HOOTSUITE_REFRESH_TOKEN }}
         run: node run_platform.mjs instagram "$GITHUB_WORKSPACE/ig" "$START" "$END"
+
+      # Saves this week's + last week's Instagram/YouTube numbers into the private ops repo so the
+      # newsletter build can read them without touching Hootsuite (single-use refresh token).
+      - name: Save newsletter data
+        continue-on-error: true
+        env:
+          HOOTSUITE_CLIENT_ID: ${{ secrets.HOOTSUITE_CLIENT_ID }}
+          HOOTSUITE_CLIENT_SECRET: ${{ secrets.HOOTSUITE_CLIENT_SECRET }}
+          HOOTSUITE_REFRESH_TOKEN: ${{ secrets.HOOTSUITE_REFRESH_TOKEN }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${{ secrets.GH_PAT }}@github.com/acostapabloEC/epg-linkedin-weekly.git" "$RUNNER_TEMP/ops"
+          cd main/cloud-hootsuite
+          node collect_newsletter_data.mjs "$START" "$END" "$RUNNER_TEMP/ops/newsletter_data/$END.json"
+          cd "$RUNNER_TEMP/ops"
+          git add newsletter_data
+          if git diff --cached --quiet; then echo "newsletter data unchanged"; exit 0; fi
+          git commit -m "Newsletter data: week ending $END"
+          git push origin HEAD:main
 
       # Must run even if the steps above failed: the first API call already burned the old token.
       - name: Save rotated Hootsuite refresh token back to the secret
