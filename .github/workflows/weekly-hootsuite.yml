@@ -13,10 +13,7 @@ name: Weekly YouTube + Instagram update
 # NEVER run the laptop YouTube/Instagram tasks at the same time as this one: whichever side
 # refreshes second finds its token already dead.
 on:
-  schedule:
-    # Mondays ~10:17 UTC (7:17am Argentina). Off the top of the hour on purpose: GitHub delayed the
-    # old 10:00 runs by 8-12 hours.
-    - cron: '17 10 * * 1'
+  # No GitHub cron: its scheduled runs came 8-12h late. Started Mondays by Vercel Cron (elite-landing/api/start-jobs.js).
   workflow_dispatch:
     inputs:
       end_date:
