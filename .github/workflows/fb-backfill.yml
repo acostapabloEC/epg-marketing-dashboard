@@ -39,6 +39,7 @@ jobs:
           HOOTSUITE_CLIENT_ID: ${{ secrets.HOOTSUITE_CLIENT_ID }}
           HOOTSUITE_CLIENT_SECRET: ${{ secrets.HOOTSUITE_CLIENT_SECRET }}
           HOOTSUITE_REFRESH_TOKEN: ${{ secrets.HOOTSUITE_REFRESH_TOKEN }}
+          SKIP_IG: "1"
         run: node facebook_backfill.mjs "$GITHUB_WORKSPACE/fb_backfill.json" "${{ inputs.weeks }}"
 
       - name: Save rotated Hootsuite refresh token back to the secret

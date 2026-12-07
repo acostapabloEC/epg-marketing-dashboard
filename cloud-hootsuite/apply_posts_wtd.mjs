@@ -25,16 +25,26 @@ for (const [monday, which] of weeks) {
   const fbs = [w.channels.facebook_frank?.[which], w.channels.facebook_ecp?.[which]];
   const labels = [w.channels.facebook_frank?.label, w.channels.facebook_ecp?.label];
 
+  // Per-account weekly post counts (Tom 2026-12: each channel shows ECP, Frank and Total lines; Total = p.weekly).
+  const acct = (p, key, name, posts) => {
+    p.accounts ||= {};
+    p.accounts[key] ||= { name, weekly: {} };
+    p.accounts[key].weekly[monday] = posts;
+  };
+
   if (ok(ig)) {
     const p = plat('instagram');
     p.weekly[monday] = ig.posts;
+    acct(p, 'frank', 'Frank', ig.posts); // ECP Instagram is not connected to Hootsuite
     p.pageDetail ||= {};
     p.pageDetail[monday] = [{ name: 'Frank LaRosa', posts: ig.posts, stats: [st('Views', ig.views), st('Engagement', ig.engagement), st('Followers', null, ig.netFollowers)] }];
   }
-  if (ok(yt)) plat('youtube').weekly[monday] = yt.posts;
+  if (ok(yt)) { const p = plat('youtube'); p.weekly[monday] = yt.posts; acct(p, 'frank', 'Frank', yt.posts); } // only Frank's channel is connected
   if (fbs.every(ok)) {
     const p = plat('facebook');
     p.weekly[monday] = fbs.reduce((s, c) => s + c.posts, 0);
+    acct(p, 'frank', 'Frank', fbs[0].posts);
+    acct(p, 'ecp', 'ECP', fbs[1].posts);
     p.pageDetail ||= {};
     p.pageDetail[monday] = fbs.map((c, i) => ({ name: labels[i], posts: c.posts, stats: [st('Views', c.views), st('Engagement', c.engagement), st('Followers', c.followers, c.netFollowers)] }));
   }

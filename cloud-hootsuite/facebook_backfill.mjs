@@ -19,7 +19,7 @@ const curMon = addDays(asOf, -((new Date(asOf + 'T12:00:00Z').getUTCDay() + 6) %
 const SPECS = {
   frank: { type: 'FACEBOOKPAGE', name: 'Frank LaRosa' },
   ecp: { type: 'FACEBOOKPAGE', name: 'Elite Consulting Partners' },
-  instagram: { type: 'INSTAGRAMBUSINESS', name: 'franklarosa.elite' },
+  ...(process.env.SKIP_IG === '1' ? {} : { instagram: { type: 'INSTAGRAMBUSINESS', name: 'franklarosa.elite' } }),
 };
 const profiles = await listSocialProfiles();
 const result = { generatedAt: new Date().toISOString(), curMon, weeks: {} };
@@ -31,12 +31,22 @@ for (let i = N; i >= 1; i--) {
     const name = spec.name;
     const prof = profiles.find(p => p.type === spec.type && p.socialNetworkUsername === name);
     if (!prof) { result.weeks[mon][key] = { error: `profile "${name}" not found` }; continue; }
-    try {
-      const posts = await listPosts(prof.id, mon, addDays(sun, 1), spec.type);
-      result.weeks[mon][key] = posts.length;
-    } catch (e) {
-      result.weeks[mon][key] = { error: String(e.message).slice(0, 200) };
+    // Hootsuite rate-limits (HTTP 429) a long backfill: pause between calls and retry with a growing wait.
+    let lastErr = null;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        await new Promise(r => setTimeout(r, 1500));
+        const posts = await listPosts(prof.id, mon, addDays(sun, 1), spec.type);
+        result.weeks[mon][key] = posts.length;
+        lastErr = null;
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (!/\(429\)/.test(String(e.message))) break;
+        await new Promise(r => setTimeout(r, 15000 * (attempt + 1)));
+      }
     }
+    if (lastErr) result.weeks[mon][key] = { error: String(lastErr.message).slice(0, 200) };
   }
   console.log(mon, JSON.stringify(result.weeks[mon]));
 }
